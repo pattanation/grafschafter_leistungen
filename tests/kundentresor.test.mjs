@@ -120,10 +120,14 @@ async function boot(database){
     atob:(value)=>Buffer.from(value,"base64").toString("binary"),
     confirm:()=>true,alert:()=>{}
   });
+  vm.runInContext(readFileSync(new URL("../finance-core.js",import.meta.url),"utf8"),context);
+  window.GrafschafterFinanceCore=context.GrafschafterFinanceCore;
+  let financeContext;
+  window.GrafschafterFinanceUI={show(v){financeContext=v;},clear(){financeContext=null;}};
   vm.runInContext(source,context,{timeout:10000});
   await wait(70);
   return {
-    node,app,store,events,
+    node,app,store,events,getFinance:()=>financeContext,
     setForm(changes,visits){
       Object.assign(current.fields,changes);
       node("customer").value=current.fields.customer;
@@ -230,4 +234,34 @@ test("loading a legacy month file cannot overwrite the previously open customer"
   assert.equal(two.getForm().fields.insured,"BESTAND-123");
   await two.node("kundenAuswahl").emit("change",{target:{value:neu.value}});
   assert.equal(two.getForm().fields.insured,"IMPORT-456");
+});
+
+
+test("finance records persist in the existing encrypted vault across lock and reload",async()=>{
+  const one=await boot();
+  await setupVault(one);
+  one.setForm({customer:"Nur Test",invoiceNo:"GA-TEST-888",invoiceDate:"2026-10-09",rate:"38.50"},[{date:"2026-10-09",start:"09:00",end:"11:00",breakMinutes:0}]);
+  await one.node("kundeSpeichern").emit("click");
+  await one.node("registerInvoice").emit("click");
+  await one.node("openFinance").emit("click");
+  const ctx=one.getFinance();
+  assert.equal(ctx.book.invoices.length,1);
+  assert.equal(ctx.book.invoices[0].amount,7700);
+  const edited=clone(ctx.book);
+  edited.invoices[0].payments.push({id:"TEST-PAY",date:"2026-10-10",amount:7700});
+  edited.expenses.push({id:"TEST-EXP",date:"2026-10-11",amount:3500,category:"fuel",reference:"TEST-TEST",note:""});
+  await ctx.save(edited);
+  assert.ok(!JSON.stringify(one.store.records.get("primary")).includes("TEST-TEST"));
+  await one.node("openBilling").emit("click");
+  assert.equal(one.getFinance(),null);
+  const two=await boot(one.store);
+  await unlockVault(two);
+  await two.node("openFinance").emit("click");
+  const recovered=two.getFinance().book;
+  assert.equal(recovered.invoices[0].payments[0].amount,7700);
+  assert.equal(recovered.expenses[0].amount,3500);
+  await two.node("openBilling").emit("click");
+  await two.node("registerInvoice").emit("click");
+  await two.node("openFinance").emit("click");
+  assert.equal(two.getFinance().book.invoices.length,1);
 });
