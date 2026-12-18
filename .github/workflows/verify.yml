@@ -18,5 +18,7 @@ jobs:
         run: |
           node --check app.js
           node --check kunden.js
+          node --check finance-core.js
+          node --check finance.js
       - name: Verschlüsselung & Monatsakten
         run: node --test tests/*.test.mjs

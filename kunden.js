@@ -6,6 +6,8 @@
 (async () => {
   "use strict";
   const app = window.GrafschafterApp;
+  const financeCore=window.GrafschafterFinanceCore;
+  const financeUI=window.GrafschafterFinanceUI;
   const $ = (id) => document.getElementById(id);
   const enc = new TextEncoder();
   const dec = new TextDecoder();
@@ -24,7 +26,7 @@
     $("kundenStatus").dataset.kind=kind;
   }
   function newVault(){
-    return {version:1,customers:[],business:{},lastCustomerId:null,lastMonth:null};
+    return {version:1,customers:[],business:{},lastCustomerId:null,lastMonth:null,...(financeCore?{finance:financeCore.blank()}:{})};
   }
   function toB64(bytes) {
     let out="";
@@ -57,6 +59,7 @@
     data.customers=data.customers.filter(x=>x && typeof x==="object" && typeof x.id==="string" && typeof x.profile==="object" && x.profile!==null && typeof x.months==="object" && x.months!==null);
     if(typeof data.lastCustomerId!=="string")data.lastCustomerId=null;
     if(typeof data.lastMonth!=="string")data.lastMonth=null;
+    if(financeCore)data.finance=financeCore.normalize(data.finance);
     return data;
   }
   async function decryptSeal(record,password){
@@ -321,6 +324,7 @@
       await flush();
       recovering=true;
       try{app.restore(app.freshDocument(app.currentMonth()));}finally{recovering=false;}
+      financeUI?.clear();
       cryptoKey=null;salt=null;vault=null;customerId=null;seal=await readSeal();
       $("vaultPassword").value="";$("vaultConfirm").value="";
       $("vaultError").textContent="";
@@ -417,7 +421,7 @@
       if(file.size>10000000)throw Error("Backup ist zu groß.");
       const obj=JSON.parse(await file.text());
       const {data,localKey,localSalt}=await decryptSeal(obj,password);
-      if(!confirm("ACHTUNG: Die aktuell gespeicherten "+vault.customers.length+" Kundenakten auf diesem Gerät werden vollständig durch "+data.customers.length+" Kundenakten aus der Sicherung ERSETZT. Fortfahren?"))return;
+      if(!confirm("ACHTUNG: Die aktuell gespeicherten "+vault.customers.length+" Kundenakten auf diesem Gerät werden vollständig durch "+data.customers.length+" Kundenakten aus der Sicherung ERSETZT. Auch gespeicherte Finanzdaten werden durch den Backup-Stand ersetzt. Fortfahren?"))return;
       clearTimeout(timer);timer=null;
       await currentSave.catch(()=>{});
       await writeSeal(obj);
@@ -440,6 +444,48 @@
     if(evt?.target?.id==="month")return;
     scheduleSave();
   }
+  async function saveFinance(next){
+    if(!vault||!cryptoKey||busy)throw Error("Tresor gesperrt oder beschäftigt.");
+    busy=true;
+    const previous=vault.finance;
+    try{
+      vault.finance=financeCore.normalize(next);
+      await persist();
+    }catch(error){vault.finance=previous;throw error;}
+    finally{busy=false;}
+  }
+  async function openFinance(){
+    if(!vault||busy||!financeUI)return;
+    busy=true;
+    try{
+      await flush();
+      vault.finance=financeCore.normalize(vault.finance);
+      financeUI.show({book:financeCore.normalize(vault.finance),customers:JSON.parse(JSON.stringify(vault.customers)),save:saveFinance});
+    }catch(error){alert("Finanzübersicht nicht verfügbar: "+error.message);}
+    finally{busy=false;}
+  }
+  async function registerInvoice(){
+    if(!vault||busy||!financeCore)return;
+    if(!customerId){alert("Bitte zuerst Kunde & Monat speichern.");return;}
+    busy=true;
+    const previous=vault.finance;
+    try{
+      await flush();
+      const book=financeCore.normalize(vault.finance);
+      const source=customerId+"/"+month;
+      const d=financeCore.drafts(vault.customers,book).find(x=>x.source===source);
+      if(!d||d.issues||!d.amount||!d.date||!d.number)throw Error("Bitte vollständige Monatsakte mit gültigen Einsätzen, Datum und Rechnungsnummer speichern.");
+      if(d.recorded)throw Error("Rechnung wurde bereits erfasst. Keine doppelte Buchung.");
+      if(!confirm("Wurde diese Rechnung tatsächlich gestellt?\n"+d.number+" · "+financeCore.money(d.amount)+" · "+d.date+"\nBetrag und Datum mit dem Original abgleichen."))return;
+      vault.finance=financeCore.addInvoice(book,d,cryptoApi.randomUUID());
+      await persist();
+      alert("Rechnung in Finanzen & Steuern erfasst. Zahlungseingang separat verbuchen.");
+    }catch(error){vault.finance=previous;alert(error.message);}
+    finally{busy=false;}
+  }
+  $("openFinance").addEventListener("click",openFinance);
+  $("openBilling").addEventListener("click",()=>{if(!busy)financeUI?.clear();});
+  $("registerInvoice").addEventListener("click",registerInvoice);
   $("vaultForm").addEventListener("submit",unlockOrCreate);
   $("kundeNeu").addEventListener("click",newCustomer);
   $("kundeSpeichern").addEventListener("click",saveCustomer);
@@ -491,7 +537,7 @@
   });
   window.addEventListener("beforeunload",e=>{
     // Nicht auf asynchrone IndexedDB-Schreibvorgänge beim Schließen verlassen.
-    if(timer||$("kundenStatus").dataset.kind==="error"){
+    if(timer||busy||$("kundenStatus").dataset.kind==="error"){
       e.preventDefault();e.returnValue="";
     }
   });

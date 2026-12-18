@@ -35,7 +35,8 @@
   </div>
 </div>
 
-<main class="container workspace">
+<nav class="container finance-nav" aria-label="Interne Bereiche"><button id="openBilling" type="button" class="tab" aria-current="page">Leistungen & Rechnungen</button><button id="openFinance" type="button" class="tab">Finanzen & Steuern</button></nav>
+<main id="billingScreen" class="container workspace">
   <section class="editor card">
     <div class="intro"><span class="eyebrow">INTERNES ABRECHNUNGSTOOL</span><h1>Weniger Papier.<br><span>Mehr Zeit.</span></h1><p>Kunden dauerhaft verwalten, Monatsakten fortführen und Rechnungen oder Leistungsnachweise direkt drucken.</p></div>
 
@@ -145,7 +146,7 @@
     </form>
   </section>
   <section class="preview-pane">
-    <div class="preview-top"><div><span class="eyebrow">LIVE-VORSCHAU</span><h2>Fertig zum Drucken.</h2></div><div class="preview-actions"><button class="button dark" id="printRecord" type="button">Nachweis drucken / PDF</button><button class="button green" id="printInvoice" type="button">Rechnung drucken / PDF</button></div></div>
+    <div class="preview-top"><div><span class="eyebrow">LIVE-VORSCHAU</span><h2>Fertig zum Drucken.</h2></div><div class="preview-actions"><button class="button dark" id="printRecord" type="button">Nachweis drucken / PDF</button><button class="button green" id="printInvoice" type="button">Rechnung drucken / PDF</button><button class="button light" id="registerInvoice" type="button">Rechnung als gestellt erfassen</button></div></div>
     <div class="tabs"><button type="button" data-view="record" class="tab active">Leistungsnachweis</button><button type="button" data-view="invoice" class="tab">Rechnung</button></div>
     <div class="paper-stage">
       <article id="recordPaper" class="paper landscape"></article>
@@ -154,7 +155,42 @@
     <p class="muted preview-help">Im Druckdialog „Als PDF speichern“ wählen. Der Nachweis ist im A4-Querformat, die Rechnung im A4-Hochformat formatiert.</p>
   </section>
 </main>
+<section id="financeScreen" class="container finance-screen" hidden>
+  <div class="fin-heading"><div><span class="eyebrow">GRAFSCHAFTER · FINANZEN</span><h1>Finanzübersicht</h1><p>Rechnungen, Zahlungseingänge und Rücklagen – verschlüsselt auf diesem Gerät.</p></div><div class="fin-period"><label for="finMonth">Abrechnungsübersicht</label><input id="finMonth" type="month"></div></div>
+  <p id="finMessage" class="fin-message" role="status" aria-live="polite"></p>
+  <div class="fin-grid">
+    <article class="fin-kpi"><small>Gestellte Rechnungen</small><strong id="finBilled"></strong><p>Nach Rechnungsdatum</p></article>
+    <article class="fin-kpi"><small>Zahlungseingänge</small><strong id="finPaid"></strong><p>Nach tatsächlichem Zahlungstag</p></article>
+    <article class="fin-kpi"><small>Betriebsausgaben</small><strong id="finCosts"></strong><p>Erfasste bezahlte Belege</p></article>
+    <article class="fin-kpi accent"><small>Vorläufiger Überschuss</small><strong id="finProfit"></strong><p>Zahlungseingänge minus Betriebsausgaben</p></article>
+    <article class="fin-kpi finance-reserve"><small>Empfohlene Steuerrücklage</small><strong id="finReserve"></strong><p id="finReserveLabel"></p></article>
+    <article class="fin-kpi"><small>Offene Forderungen</small><strong id="finOpen"></strong><p>Alle Rechnungen bis Monatsende</p></article>
+  </div>
+  <section class="fin-card"><div class="fin-card-title"><div><h2>Monatsakten automatisch übernehmen</h2><p>Vergleiche die gespeicherten Beträge mit tatsächlich gestellten Rechnungen. Entwürfe zählen nicht als Umsatz.</p></div><div><small>Unbestätigte Monatsakten</small><strong id="finEstimated" class="fin-big"></strong></div></div>
+    <p class="fin-muted">Bestätigte Rechnungen für diesen Leistungsmonat (unabhängig vom Rechnungsdatum): <strong id="finService"></strong></p>
+    <div class="fin-scroll"><table class="fin-table"><thead><tr><th>Kunde</th><th>Rechnungsnummer</th><th>Betrag</th><th>Datum / Prüfung</th><th>Aktion</th></tr></thead><tbody id="finDraftRows"></tbody></table></div>
+  </section>
+  <section class="fin-card"><h2>Rechnungen & offene Posten</h2><p>Teilzahlungen werden berücksichtigt. Eine spätere Änderung einer Monatsakte verändert keine bereits erfasste Rechnung.</p><div class="fin-scroll"><table class="fin-table"><thead><tr><th>Rechnung</th><th>Rechnungsdatum</th><th>Leistungsmonat</th><th>Betrag</th><th>Bezahlt gesamt</th><th>Offen</th><th>Aktion</th></tr></thead><tbody id="finInvoiceRows"></tbody></table></div>
+    <details><summary>Ältere oder externe Rechnung manuell erfassen</summary><form id="finManualForm" class="fin-form"><label>Rechnungsnummer<input id="finManualNo" required maxlength="160"></label><label>Rechnungsdatum<input id="finManualDate" type="date" required></label><label>Leistungsmonat<input id="finManualMonth" type="month" required></label><label>Rechnungsbetrag (€)<input id="finManualAmount" type="number" step="0.01" min="0.01" required></label><button class="button green" type="submit">Rechnung erfassen</button></form></details>
+  </section>
+  <div class="fin-two">
+    <section class="fin-card"><h2>Zahlungseingang erfassen</h2><p>Abgleich mit dem Kontoauszug. Es gibt keine automatische Bankanbindung.</p><form id="finPaymentForm" class="fin-form"><label>Rechnung<select id="finPayInvoice" required></select></label><label>Zahlungsdatum<input type="date" id="finPaymentDate" required></label><label>Betrag (€)<input type="number" id="finPaymentAmount" min="0.01" step="0.01" required></label><button class="button green" type="submit">Zahlung speichern</button></form></section>
+    <section class="fin-card"><h2>Ausgabe erfassen</h2><p>Tankbelege, Versicherungen, Werbung und andere Ausgaben nach Zahlungstag.</p><form id="finExpenseForm" class="fin-form"><label>Kategorie<select id="finCategory" required></select></label><label>Zahlungsdatum<input type="date" id="finExpenseDate" required></label><label>Betrag (€)<input type="number" id="finExpenseAmount" min="0.01" step="0.01" required></label><label>Belegnummer / Referenz<input id="finExpenseRef" maxlength="160" placeholder="z. B. Tankbeleg 001"></label><label class="wide">Notiz (keine Kundendaten)<input id="finExpenseNote" maxlength="200" placeholder="Optional"></label><button class="button green" type="submit">Ausgabe speichern</button></form></section>
+  </div>
+  <section class="fin-card"><h2>Zahlungen und Ausgaben im Monat</h2><div class="fin-scroll"><table class="fin-table"><thead><tr><th>Zahlungsdatum</th><th>Kategorie</th><th>Referenz</th><th>Betrag</th><th>Korrektur</th></tr></thead><tbody id="finTransactionRows"></tbody></table></div></section>
+  <section class="fin-card"><h2>Steuerplanung</h2><p>Die Quote von zunächst 30 % ist frei anpassbar und nur eine Spar-Empfehlung, keine Berechnung der tatsächlichen Einkommensteuer. Ehegatteneinkommen, Sonderausgaben, Umsatzsteuer, Abschreibungen und steuerliche Abgrenzungen werden nicht automatisch berücksichtigt.</p><form id="finRateForm" class="fin-form fin-rate"><label>Rücklagenquote (%)<input type="number" id="finRate" min="0" max="100" step="0.5" required></label><button type="submit" class="button green">Quote speichern</button></form>
+    <div class="fin-mini-grid"><div><small>Einkommensteuer gezahlt (Monat)</small><strong id="finTaxes"></strong></div><div><small>Private Kranken-/Pflegeversicherung (Monat)</small><strong id="finHealth"></strong></div><div><small>Privatentnahmen (Monat)</small><strong id="finWithdrawals"></strong></div><div><small>Vorläufiger Jahresüberschuss</small><strong id="finYearProfit"></strong></div><div><small>Rücklagenziel im Jahr</small><strong id="finYearReserve"></strong></div></div>
+    <p class="fin-muted">Private Zahlungen sind getrennt erfasst und mindern hier nicht den betrieblichen Überschuss. Gezahlte Steuern werden nicht automatisch auf das Rücklagenziel angerechnet.</p>
+  </section>
+  <section class="fin-card"><div class="fin-card-title"><div><h2>Jahresübersicht</h2><p>Monatliche Werte des im Filter gewählten Jahres.</p></div><button id="finExport" type="button" class="button dark">CSV für Steuerberatung</button></div><div class="fin-scroll"><table class="fin-table"><thead><tr><th>Monat</th><th>Rechnungen</th><th>Zahlungen</th><th>Ausgaben</th><th>Überschuss</th><th>Rücklagenziel</th></tr></thead><tbody id="finYearRows"></tbody></table></div>
+    <p class="fin-muted">CSV ohne automatisch übernommene Patientendaten, aber unverschlüsselt. Belege, Rechnungsoriginale und Kontoauszüge weiter separat aufbewahren. Diese Planung ist keine vollständige Buchführung, keine EÜR und kein DATEV-Import.</p>
+  </section>
+  <section class="fin-card"><h2>Unterlagen für die Steuerberatung</h2><ul class="fin-check"><li>Rechnungsoriginale, Leistungsnachweise und Zahlungsdaten</li><li>Kontoauszüge und Ausgabenbelege</li><li>Krankenkassenbescheide, Einkommensteuer-Vorauszahlungen und Versicherungsnachweise</li><li>Abrechnung zur Fahrzeugnutzung und Homeoffice/Miete, Lohnsteuerbescheinigung bei Zusammenveranlagung</li><li>Anerkennung und Prüfung der Umsatzsteuerbefreiung; bei Personal später Lohnbuchhaltung</li></ul><p class="fin-muted">Das vorhandene verschlüsselte Backup umfasst künftig auch die Finanzdaten. Backup-Funktion im Leistungsportal nutzen.</p></section>
+</section>
+
 <script src="/app.js" defer></script>
+<script src="/finance-core.js" defer></script>
+<script src="/finance.js" defer></script>
 <script src="/kunden.js" defer></script>
 </body>
 </html>

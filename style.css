@@ -59,3 +59,56 @@ body.vault-is-locked .workspace{pointer-events:none;user-select:none;filter:blur
  .vault-overlay,.kunden-panel{display:none!important}
  body.vault-is-locked .workspace{filter:none!important}
 }
+
+/* Finance workspace */
+[hidden]{display:none!important}
+.finance-nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;margin-bottom:12px}
+.finance-nav .tab{border:1px solid #d5dfd5;background:#fff;color:#294536;border-radius:8px;padding:12px 18px;font-weight:650;cursor:pointer}
+.finance-nav .tab[aria-current="page"]{background:#234e3c;color:#fff;border-color:#234e3c}
+.finance-screen{padding-top:16px;padding-bottom:48px;color:#243b32}
+.fin-heading,.fin-card-title{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.fin-heading h1{font-size:clamp(28px,4vw,42px);line-height:1.15;margin:7px 0}
+.fin-heading p,.fin-card p{color:#596e62;line-height:1.55;margin:.4rem 0 1rem}
+.fin-period{min-width:190px}
+.fin-period label,.fin-form label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:650}
+.fin-message{font-size:14px;color:#285d3b;min-height:1.6em;margin:8px 0}
+.fin-message[data-error="true"]{color:#a12727}
+.fin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.fin-kpi,.fin-card{border:1px solid #dce5dc;border-radius:12px;background:#fff;box-shadow:0 2px 6px #243b3208}
+.fin-kpi{padding:18px;min-width:0}
+.fin-kpi small,.fin-mini-grid small,.fin-card-title small{display:block;color:#54685b;font-size:13px;line-height:1.4}
+.fin-kpi strong,.fin-big{display:block;font-size:clamp(24px,3vw,34px);line-height:1.25;margin:6px 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fin-kpi p{font-size:12px;color:#596e62;margin:5px 0 0}
+.fin-kpi.accent{background:#e8f2e7;border-color:#cedfcf}
+.fin-kpi.finance-reserve{background:#173f32;color:#fff;border-color:#173f32}
+.finance-reserve small,.finance-reserve p{color:#d5e6da}
+.fin-card{padding:22px;margin-bottom:16px;min-width:0}
+.fin-card h2{font-size:20px;margin:0 0 8px}
+.fin-card-title>div:last-child{min-width:130px}
+.fin-scroll{overflow:auto;max-width:100%;margin:12px 0 0}
+.fin-table{width:100%;border-collapse:collapse;font-size:13px;text-align:left;white-space:nowrap}
+.fin-table th{color:#465a4e;background:#f1f5ef;font-size:12px}
+.fin-table td,.fin-table th{padding:12px 10px;border-bottom:1px solid #e6ece5}
+.fin-table td:last-child{white-space:normal;min-width:100px}
+.fin-table td .small-button{white-space:nowrap}
+.fin-empty{color:#627267;font-style:italic;white-space:normal}
+.fin-link{border:0;background:transparent;color:#a03131;cursor:pointer;font-size:12px;text-decoration:underline;padding:7px}
+.fin-card details{border-top:1px solid #e6ece5;padding-top:14px;margin-top:14px}
+.fin-card summary{cursor:pointer;color:#285d3b;font-weight:650}
+.fin-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:12px;margin:16px 0}
+.fin-form .wide{grid-column:1/-1}
+.fin-form button{grid-column:1/-1}
+.fin-form input,.fin-form select,.fin-period input{min-width:0;width:100%;box-sizing:border-box}
+.fin-two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fin-rate{max-width:450px;grid-template-columns:1fr 1fr}
+.fin-rate button{grid-column:auto}
+.fin-mini-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fin-mini-grid>div{background:#f1f5ef;padding:14px;border-radius:8px}
+.fin-mini-grid strong{display:block;margin-top:5px;font-size:21px}
+.fin-muted{font-size:13px}
+.fin-check{padding-left:22px;line-height:1.8}
+@media(max-width:800px){.fin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fin-two{grid-template-columns:1fr;gap:0}.fin-mini-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fin-card{padding:16px}}
+@media(max-width:420px){.fin-grid{gap:8px}.fin-kpi{padding:12px}.fin-kpi strong{font-size:21px}.fin-form,.fin-mini-grid{grid-template-columns:1fr}.fin-rate button{grid-column:1/-1}.fin-period{width:100%}}
+@media print{.finance-nav,.finance-screen{display:none!important}}
+.fin-form input,.fin-form select,.fin-period input{border:1px solid #cbd9ce;border-radius:8px;background:#fff;color:#243b32;padding:10px 12px;min-height:42px}
+.vault-is-locked .finance-nav{pointer-events:none;user-select:none}
