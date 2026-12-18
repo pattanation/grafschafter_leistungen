@@ -138,3 +138,37 @@ body.vault-is-locked .workspace{pointer-events:none;user-select:none;filter:blur
 @media print{.ops-screen{display:none!important}}
 
 .ops-camera-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+/* Tax preparation center */
+.tax-header-actions,.tax-export-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.tax-header-actions label{display:grid;gap:4px;font-size:13px;font-weight:650}
+.tax-header-actions input{width:100px;border:1px solid #cbd9ce;border-radius:8px;padding:10px}
+.tax-group-title{margin:8px 0 0;padding-top:12px;border-top:1px solid #e6ece5;font-size:15px}
+.tax-inputs textarea{border:1px solid #cbd9ce;border-radius:8px;padding:10px;width:100%;font:inherit;resize:vertical}
+.tax-inputs .fin-muted{margin:0}
+.tax-checklist{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.tax-checklist label{display:flex;align-items:flex-start;gap:8px;line-height:1.55;background:#f1f5ef;padding:10px;border-radius:8px}
+.tax-checklist input{margin-top:4px;accent-color:#236b3c}
+.tax-export-actions a{text-decoration:none;display:inline-flex;align-items:center}
+.tax-result-card .fin-grid{margin-bottom:12px}
+.tax-result-card .fin-grid article{box-shadow:none;background:#f7faf6}
+.tax-result-card .fin-grid article.accent{background:#e8f2e7}
+@media(max-width:700px){.tax-checklist{grid-template-columns:1fr}.tax-header-actions{width:100%;align-items:center}.tax-export-actions a,.tax-export-actions button{width:100%;justify-content:center}}
+@media print{
+  body.tax-print .site-header,body.tax-print .finance-nav,body.tax-print #billingScreen,body.tax-print #financeScreen,body.tax-print #operationsScreen,body.tax-print .tax-header-actions,body.tax-print .tax-profile-card,body.tax-print .tax-export-card,body.tax-print #taxMessage,body.tax-print #taxChecklistSave,body.tax-print #taxReportRefresh,body.tax-print .tax-month-card button{display:none!important}
+  body.tax-print #taxScreen{display:block!important;padding:8mm;color:#111;max-width:none}
+  body.tax-print .fin-card,body.tax-print .fin-kpi{box-shadow:none;border:1px solid #ddd;break-inside:avoid}
+  body.tax-print .tax-month-card{break-inside:auto}
+  body.tax-print .fin-scroll{overflow:visible}
+  body.tax-print .fin-table{white-space:normal;font-size:10px}
+  body.tax-print .fin-table td,body.tax-print .fin-table th{padding:5px}
+  body.tax-print .fin-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body.tax-print .finance-reserve{color:#111;background:#e8f2e7}
+  body.tax-print .finance-reserve small,body.tax-print .finance-reserve p{color:#333}
+}
+@page taxreport{size:A4 portrait;margin:8mm}
+@media print{
+ body.tax-print #taxScreen{page:taxreport;visibility:visible!important;padding:0!important}
+ body.tax-print #taxScreen *{visibility:visible!important}
+ body.tax-print .fin-table td:last-child{min-width:0}
+}

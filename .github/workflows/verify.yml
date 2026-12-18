@@ -22,6 +22,8 @@ jobs:
           node --check finance.js
           node --check operations-core.js
           node --check operations.js
+          node --check tax-core.js
+          node --check tax.js
       - name: Verschlüsselung & Monatsakten
         run: node --test tests/*.test.mjs
       - name: Browser-Oberfläche (Chrome)

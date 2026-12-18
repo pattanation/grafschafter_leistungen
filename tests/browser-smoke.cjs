@@ -39,6 +39,22 @@ const server=spawn("python3",["-m","http.server","8765","--bind","127.0.0.1"],{s
   await page.waitForFunction(()=>document.querySelector("#opsReceiptRows").textContent.includes("TEST-BELEG"));
   await page.locator("#openFinance").click();await page.locator("#financeScreen").waitFor({state:"visible"});
   await page.waitForFunction(()=>document.querySelector("#finCosts").textContent.includes("20,00")&&document.querySelector("#finEstimated").textContent.includes("77,00"));
+  await page.getByRole("button",{name:"Als gestellt erfassen"}).click();
+  await page.waitForFunction(()=>document.querySelector("#finBilled").textContent.includes("77,00"));
+  await page.locator("#finPayInvoice").selectOption({index:1});
+  await page.locator("#finPaymentAmount").fill("77");
+  await page.locator("#finPaymentForm button[type=submit]").click();
+  await page.waitForFunction(()=>document.querySelector("#finPaid").textContent.includes("77,00"));
+  await page.locator("#openTax").click();await page.locator("#taxScreen").waitFor({state:"visible"});
+  await page.waitForFunction(()=>document.querySelector("#taxCashProfit").textContent.includes("57,00"));
+  const fields={ownerWage:"0",ownerWorkCosts:"0",partnerWage:"61000",partnerWorkCosts:"0",otherIncome:"0",deductions:"12000",childAllowance:"0",childBenefit:"0",wageTax:"1000",soliPaid:"0",prepayment:"0",reserved:"0"};
+  for(const [k,v] of Object.entries(fields))await page.locator("#tax_"+k).fill(v);
+  await page.locator("#taxProfileForm button[type=submit]").click();
+  await page.waitForFunction(()=>document.querySelector("#taxMessage").textContent.includes("verschlüsselt gespeichert"));
+  await page.locator("#taxResultValues").waitFor({state:"visible"});
+  assert.ok((await page.locator("#taxEst").innerText()).includes("€"));
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"mobile tax width");
   await page.locator("#openOperations").click();await page.locator("#operationsScreen").waitFor({state:"visible"});
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"mobile budget width");
@@ -49,7 +65,10 @@ const server=spawn("python3",["-m","http.server","8765","--bind","127.0.0.1"],{s
   await page.reload();await page.locator("#vaultPassword").fill("Test-Organisation-2026!");await page.locator("#vaultSubmit").click();
   await page.locator("#vaultOverlay").waitFor({state:"hidden"});
   await page.locator("#openOperations").click();await page.waitForFunction(()=>document.querySelector("#opsBudgetRows").textContent.includes("54,00"));
+  await page.locator("#openTax").click();await page.locator("#taxScreen").waitFor({state:"visible"});
+  assert.equal(await page.locator("#tax_partnerWage").inputValue(),"61000.00");
+  await page.waitForFunction(()=>document.querySelector("#taxCashProfit").textContent.includes("57,00"));
   assert.deepEqual(errors,[]);
-  console.log("Chrome smoke test passed: budgets, calendar transfer, receipts, finance linkage, mobile and encrypted reload.");
+  console.log("Chrome smoke test passed: budgets, calendar transfer, receipts, finance linkage, tax plan, monthly snapshots, mobile and encrypted reload.");
  }finally{if(browser)await browser.close();server.kill();}
 })().catch(err=>{console.error(err);process.exitCode=1});
