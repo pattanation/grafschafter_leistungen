@@ -20,5 +20,11 @@ jobs:
           node --check kunden.js
           node --check finance-core.js
           node --check finance.js
+          node --check operations-core.js
+          node --check operations.js
       - name: Verschlüsselung & Monatsakten
         run: node --test tests/*.test.mjs
+      - name: Browser-Oberfläche (Chrome)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/graf-tests" --no-save --ignore-scripts --no-package-lock playwright-core@1.58.2
+          NODE_PATH="$RUNNER_TEMP/graf-tests/node_modules" CHROME_BIN="$(command -v google-chrome)" node tests/browser-smoke.cjs
