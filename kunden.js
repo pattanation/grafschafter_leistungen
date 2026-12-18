@@ -10,6 +10,8 @@
   const financeUI=window.GrafschafterFinanceUI;
   const opsCore=window.GrafschafterOperationsCore;
   const opsUI=window.GrafschafterOperationsUI;
+  const taxCore=window.GrafschafterTaxCore;
+  const taxUI=window.GrafschafterTaxUI;
   const $ = (id) => document.getElementById(id);
   const enc = new TextEncoder();
   const dec = new TextDecoder();
@@ -28,7 +30,7 @@
     $("kundenStatus").dataset.kind=kind;
   }
   function newVault(){
-    return {version:1,customers:[],business:{},lastCustomerId:null,lastMonth:null,...(financeCore?{finance:financeCore.blank()}:{}),...(opsCore?{operations:opsCore.blank()}:{})};
+    return {version:1,customers:[],business:{},lastCustomerId:null,lastMonth:null,...(financeCore?{finance:financeCore.blank()}:{}),...(opsCore?{operations:opsCore.blank()}:{}),...(taxCore?{tax:taxCore.blank()}:{})};
   }
   function toB64(bytes) {
     let out="";
@@ -63,6 +65,7 @@
     if(typeof data.lastMonth!=="string")data.lastMonth=null;
     if(financeCore)data.finance=financeCore.normalize(data.finance);
     if(opsCore)data.operations=opsCore.normalize(data.operations);
+    if(taxCore)data.tax=taxCore.normalize(data.tax);
     return data;
   }
   async function decryptSeal(record,password){
@@ -126,6 +129,7 @@
   }
   function persist(){
     if(!vault||!cryptoKey)return Promise.resolve();
+    if(taxCore&&financeCore)vault.tax=taxCore.syncMonths(taxCore.normalize(vault.tax),financeCore.normalize(vault.finance),new Date().toISOString(),String(new Date().getFullYear()));
     const copy=JSON.parse(JSON.stringify(vault));
     const key=cryptoKey, saltCopy=new Uint8Array(salt);
     status("Wird verschlüsselt …");
@@ -332,12 +336,13 @@
   }
   async function lockVault(){
     if(busy)return;
+    if(taxUI?.hasUnsaved?.()&&!confirm("Ungespeicherte Steuerdaten verwerfen und Tresor sperren?"))return;
     busy=true;
     try{
       await flush();
       recovering=true;
       try{app.restore(app.freshDocument(app.currentMonth()));}finally{recovering=false;}
-      opsUI?.clear();financeUI?.clear();
+      taxUI?.clear();opsUI?.clear();financeUI?.clear();
       cryptoKey=null;salt=null;vault=null;customerId=null;seal=await readSeal();
       $("vaultPassword").value="";$("vaultConfirm").value="";
       $("vaultError").textContent="";
@@ -434,7 +439,7 @@
       if(file.size>12500000)throw Error("Backup ist zu groß.");
       const obj=JSON.parse(await file.text());
       const {data,localKey,localSalt}=await decryptSeal(obj,password);
-      if(!confirm("ACHTUNG: Die aktuell gespeicherten "+vault.customers.length+" Kundenakten auf diesem Gerät werden vollständig durch "+data.customers.length+" Kundenakten aus der Sicherung ERSETZT. Auch Finanzdaten, Pflegebudgets, Einsatzplanung und Belegkopien werden durch den Backup-Stand ersetzt. Fortfahren?"))return;
+      if(!confirm("ACHTUNG: Die aktuell gespeicherten "+vault.customers.length+" Kundenakten auf diesem Gerät werden vollständig durch "+data.customers.length+" Kundenakten aus der Sicherung ERSETZT. Auch Finanzdaten, Steuerprofile, Monatsabschlüsse, Pflegebudgets, Einsatzplanung und Belegkopien werden durch den Backup-Stand ersetzt. Fortfahren?"))return;
       clearTimeout(timer);timer=null;
       await currentSave.catch(()=>{});
       await writeSeal(obj);
@@ -469,10 +474,11 @@
   }
   async function openFinance(){
     if(!vault||busy||!financeUI)return;
+    if(taxUI?.hasUnsaved?.()&&!confirm("Ungespeicherte Steuerdaten verwerfen?"))return;
     busy=true;
     try{
       await flush();
-      opsUI?.clear();
+      taxUI?.clear();opsUI?.clear();
       vault.finance=financeCore.normalize(vault.finance);
       financeUI.show({book:financeCore.normalize(vault.finance),customers:JSON.parse(JSON.stringify(vault.customers)),save:saveFinance});
     }catch(error){alert("Finanzübersicht nicht verfügbar: "+error.message);}
@@ -549,19 +555,47 @@
   }
   async function openOperations(){
     if(!vault||busy||!opsUI)return;
+    if(taxUI?.hasUnsaved?.()&&!confirm("Ungespeicherte Steuerdaten verwerfen?"))return;
     busy=true;
     try{
       await flush();
-      financeUI?.clear();opsUI?.clear();
+      taxUI?.clear();financeUI?.clear();opsUI?.clear();
       opsUI.show({...operationsData(),save:saveOperations,transfer:transferOperation});
     }catch(err){alert("Organisation nicht verfügbar: "+err.message);}
     finally{busy=false;}
   }
+  function taxData(){return {tax:taxCore.normalize(vault.tax),book:financeCore.normalize(vault.finance)};}
+  async function saveTax(next){
+    if(!vault||!cryptoKey||busy)throw Error("Tresor gesperrt oder beschäftigt.");
+    busy=true;const previous=vault.tax;
+    try{vault.tax=taxCore.normalize(next);await persist();return taxData();}
+    catch(error){vault.tax=previous;throw error;}
+    finally{busy=false;}
+  }
+  async function openTax(){
+    if(!vault||busy||!taxUI)return;
+    if(taxUI.hasUnsaved?.()&&!confirm("Ungespeicherte Steuerdaten verwerfen?"))return;
+    busy=true;
+    try{
+      await flush();
+      vault.tax=taxCore.syncMonths(taxCore.normalize(vault.tax),financeCore.normalize(vault.finance),new Date().toISOString(),String(new Date().getFullYear()));
+      await persist();
+      taxUI.clear();opsUI?.clear();financeUI?.clear();
+      taxUI.show({...taxData(),save:saveTax});
+    }catch(error){alert("Steuerübersicht nicht verfügbar: "+error.message);}
+    finally{busy=false;}
+  }
+  $("openTax").addEventListener("click",openTax);
+  $("taxBackup").addEventListener("click",()=>{if(taxUI?.hasUnsaved?.()){alert("Bitte zuerst die Steuerdaten speichern.");return;}exportBackup();});
+  $("taxLock").addEventListener("click",lockVault);
   $("openOperations").addEventListener("click",openOperations);
   $("opsBackup").addEventListener("click",exportBackup);
   $("opsLock").addEventListener("click",lockVault);
   $("openFinance").addEventListener("click",openFinance);
-  $("openBilling").addEventListener("click",()=>{if(!busy){opsUI?.clear();financeUI?.clear();}});
+  $("openBilling").addEventListener("click",()=>{if(!busy){
+    if(taxUI?.hasUnsaved?.()&&!confirm("Ungespeicherte Steuerdaten verwerfen?"))return;
+    taxUI?.clear();opsUI?.clear();financeUI?.clear();
+  }});
   $("registerInvoice").addEventListener("click",registerInvoice);
   $("vaultForm").addEventListener("submit",unlockOrCreate);
   $("kundeNeu").addEventListener("click",newCustomer);
@@ -614,7 +648,7 @@
   });
   window.addEventListener("beforeunload",e=>{
     // Nicht auf asynchrone IndexedDB-Schreibvorgänge beim Schließen verlassen.
-    if(timer||busy||$("kundenStatus").dataset.kind==="error"){
+    if(timer||busy||taxUI?.hasUnsaved?.()||$("kundenStatus").dataset.kind==="error"){
       e.preventDefault();e.returnValue="";
     }
   });

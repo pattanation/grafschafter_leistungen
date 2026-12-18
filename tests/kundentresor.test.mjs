@@ -124,6 +124,10 @@ async function boot(database){
   window.GrafschafterFinanceCore=context.GrafschafterFinanceCore;
   vm.runInContext(readFileSync(new URL("../operations-core.js",import.meta.url),"utf8"),context);
   window.GrafschafterOperationsCore=context.GrafschafterOperationsCore;
+  vm.runInContext(readFileSync(new URL("../tax-core.js",import.meta.url),"utf8"),context);
+  window.GrafschafterTaxCore=context.GrafschafterTaxCore;
+  let taxContext;
+  window.GrafschafterTaxUI={show(v){taxContext=v;},clear(){taxContext=null;},hasUnsaved(){return false;}};
   let opsContext;
   window.GrafschafterOperationsUI={show(v){opsContext=v;},clear(){opsContext=null;}};
   let financeContext;
@@ -131,7 +135,7 @@ async function boot(database){
   vm.runInContext(source,context,{timeout:10000});
   await wait(70);
   return {
-    node,app,store,events,getFinance:()=>financeContext,getOps:()=>opsContext,
+    node,app,store,events,getFinance:()=>financeContext,getOps:()=>opsContext,getTax:()=>taxContext,
     setForm(changes,visits){
       Object.assign(current.fields,changes);
       node("customer").value=current.fields.customer;
@@ -316,4 +320,23 @@ test("stale second tab cannot overwrite newer encrypted vault contents",async()=
   await assert.rejects(()=>b.save(b.ops,{...b.book,rate:40}),/anderen Tab/);
   const third=await boot(one.store);await unlockVault(third);await third.node("openOperations").emit("click");
   assert.equal(third.getOps().book.rate,35);
+});
+
+
+test("automatic monthly snapshots and saved tax profiles remain in encrypted vault across reload",async()=>{
+  const one=await boot();await setupVault(one);
+  await one.node("openFinance").emit("click");
+  const ctx=one.getFinance(),book=clone(ctx.book);
+  book.invoices.push({id:"test-i",number:"TEST-JAHR",date:"2026-10-10",serviceMonth:"2026-10",source:"",amount:123000,payments:[{id:"test-pay",date:"2026-11-02",amount:123000}],voided:false});
+  book.expenses.push({id:"test-e",date:"2026-11-03",amount:23000,category:"fuel",reference:"test",note:""});
+  await ctx.save(book);
+  await one.node("openTax").emit("click");
+  let c=one.getTax();
+  assert.equal(c.tax.monthly.find(m=>m.period==="2026-11").profit,100000);
+  const next=clone(c.tax);next.profiles.push({year:"2026",filing:"joint",vat:"unknown",values:{partnerWage:6100000},checks:{bank:true},note:"Test-Vertrauliche-Steuernotiz"});
+  await c.save(next);
+  assert.ok(!JSON.stringify(one.store.records.get("primary")).includes("Test-Vertrauliche-Steuernotiz"));
+  const two=await boot(one.store);await unlockVault(two);await two.node("openTax").emit("click");
+  c=two.getTax();assert.equal(c.tax.profiles[0].values.partnerWage,6100000);assert.equal(c.tax.profiles[0].checks.bank,true);
+  assert.equal(c.tax.monthly.find(m=>m.period==="2026-11").profit,100000);
 });

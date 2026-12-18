@@ -35,7 +35,7 @@
   </div>
 </div>
 
-<nav class="container finance-nav" aria-label="Interne Bereiche"><button id="openBilling" type="button" class="tab" aria-current="page">Leistungen & Rechnungen</button><button id="openFinance" type="button" class="tab">Finanzen & Steuern</button><button id="openOperations" type="button" class="tab">Organisation</button></nav>
+<nav class="container finance-nav" aria-label="Interne Bereiche"><button id="openBilling" type="button" class="tab" aria-current="page">Leistungen & Rechnungen</button><button id="openFinance" type="button" class="tab">Finanzen & Steuern</button><button id="openOperations" type="button" class="tab">Organisation</button><button id="openTax" type="button" class="tab">Steuern & Jahresabschluss</button></nav>
 <main id="billingScreen" class="container workspace">
   <section class="editor card">
     <div class="intro"><span class="eyebrow">INTERNES ABRECHNUNGSTOOL</span><h1>Weniger Papier.<br><span>Mehr Zeit.</span></h1><p>Kunden dauerhaft verwalten, Monatsakten fortführen und Rechnungen oder Leistungsnachweise direkt drucken.</p></div>
@@ -236,11 +236,64 @@
   </div>
 </section>
 
+<section id="taxScreen" class="container finance-screen tax-screen" hidden>
+  <div class="fin-heading"><div><span class="eyebrow">GRAFSCHAFTER · JAHRESABSCHLUSS</span><h1>Steuern & Jahresabschluss <span id="taxHeadingYear"></span></h1><p>Monatszahlen, vorbereitende EÜR, Steuerprognose und Unterlagen für ELSTER oder Steuerberatung.</p></div><div class="tax-header-actions"><label>Steuerjahr<input id="taxYear" type="number" min="2020" max="2099" step="1"></label><button type="button" class="button light" id="taxBackup">Backup sichern</button><button type="button" class="button light" id="taxLock">Tresor sperren</button></div></div>
+  <p id="taxMessage" class="fin-message" role="status" aria-live="polite"></p>
+  <div class="tax-report" id="taxReport">
+    <div class="fin-grid">
+      <article class="fin-kpi"><small>Gestellte Rechnungen im Jahr</small><strong id="taxBilled"></strong><p>Nach Rechnungsdatum, nicht gleich Zahlungseingang</p></article>
+      <article class="fin-kpi"><small>Zahlungseingänge im Jahr</small><strong id="taxReceipts"></strong><p>Erfasste tatsächliche Zahlungseingänge</p></article>
+      <article class="fin-kpi"><small>Betriebsausgaben im Jahr</small><strong id="taxExpenses"></strong><p>Ohne Steuervorauszahlungen und Privatentnahmen</p></article>
+      <article class="fin-kpi accent"><small>Vorläufiger Überschuss</small><strong id="taxCashProfit"></strong><p>Erfasste Zahlungen minus Betriebsausgaben</p></article>
+      <article class="fin-kpi"><small>Vorläufiger korrigierter Gewinn</small><strong id="taxAdjustedProfit"></strong><p>Mit gespeicherten steuerlichen Korrekturen</p></article>
+      <article class="fin-kpi finance-reserve"><small>Geschätzter zusätzlicher Rücklagenbedarf</small><strong id="taxReserve"></strong><p id="taxReserveNote">Erst nach Eingabe der Steuerdaten</p></article>
+    </div>
+    <section class="fin-card tax-month-card"><div class="fin-card-title"><div><h2>Monatliche Finanzübersicht</h2><p>Bei jedem Speichern in Finanzen automatisch aktualisiert. Auch Monate ohne erfasste Buchungen werden angezeigt; 0 € bedeutet nicht, dass die Unterlagen vollständig sind.</p></div><button id="taxReportRefresh" type="button" class="button light">Monatsstände aktualisieren</button></div><div class="fin-scroll"><table class="fin-table"><thead><tr><th>Monat</th><th>Rechnungen</th><th>Eingänge</th><th>Betriebsausgaben</th><th>Überschuss</th><th>Offen</th><th>Monatsabschluss</th></tr></thead><tbody id="taxMonthRows"></tbody></table></div><p class="fin-muted">Ein Monatsabschluss ist eure Kontrollmarkierung, keine Sperre oder revisionssichere Buchung. Nachträgliche Änderungen werden markiert.</p></section>
+    <section class="fin-card"><h2>EÜR vorbereiten</h2><p>Zahlungsbezogene Arbeitsunterlage, keine amtliche Anlage EÜR. Korrekturen bitte anhand von Originalbelegen und steuerlich zutreffender Behandlung eintragen.</p><div class="fin-scroll"><table class="fin-table"><thead><tr><th>Betriebseinnahmen / Betriebsausgaben</th><th>EUR</th></tr></thead><tbody id="taxEurRows"></tbody></table></div><div class="fin-mini-grid"><div><small>Private Kranken-/Pflegeversicherung (Zahlungen)</small><strong id="taxHealthPaid"></strong></div><div><small>Einkommensteuerzahlungen im Kalenderjahr</small><strong id="taxLedgerPaid"></strong></div><div><small>Privatentnahmen</small><strong id="taxPrivate"></strong></div></div><p class="fin-muted">Diese privaten bzw. steuerlichen Zahlungen sind nicht automatisch Betriebsausgaben oder anrechenbare Steuerbeträge.</p></section>
+    <section class="fin-card tax-result-card"><h2>Mögliche Einkommensteuer</h2><p id="taxTariffNote"></p><p id="taxMissing" class="fin-muted"></p><div class="tax-results" id="taxResultValues" hidden>
+      <div class="fin-grid"><article class="fin-kpi"><small>Vereinfachtes zu versteuerndes Einkommen</small><strong id="taxZve"></strong></article><article class="fin-kpi"><small>Geschätzte Einkommensteuer (Haushalt)</small><strong id="taxEst"></strong></article><article class="fin-kpi"><small>Geschätzter Solidaritätszuschlag</small><strong id="taxSoli"></strong></article><article class="fin-kpi"><small>Rechnerische Mehrsteuer durch den Betrieb (ESt/Soli)</small><strong id="taxIncremental"></strong></article><article class="fin-kpi"><small>Anrechenbare Zahlungen ESt/Soli</small><strong id="taxCredited"></strong></article><article class="fin-kpi accent"><small>Voraussichtlicher Saldo ESt/Soli</small><strong id="taxBalance"></strong><p>Positiv = mögliche Nachzahlung; negativ = mögliche Erstattung.</p></article></div>
+      <div class="fin-mini-grid"><div><small>Kindergeld / Freibetragsvergleich</small><strong id="taxChildResult"></strong></div><div><small>Kirchensteuer-Saldo (manuelle Schätzung)</small><strong id="taxChurchResult"></strong></div><div><small> Zusätzliche monatliche Rücklage (Planwert)</small><strong id="taxMonthlyReserve"></strong></div></div>
+      <p class="fin-muted" id="taxCalcWarning"></p>
+    </div><p class="fin-muted">Tarifberechnung nach § 32a EStG 2026, vereinfachter Kinderfreibetragsvergleich (§ 31 EStG), Soli nach §§ 3, 4 SolzG. Sonderfälle, Progressionsvorbehalt, Verlustvorträge, Investitionsabzugsbeträge, Steuerermäßigungen, Gewerbesteuer, Umsatzsteuer und länderspezifische Kirchensteuerregeln werden nicht vollständig berechnet.</p></section>
+    <section class="fin-card tax-profile-card"><h2>Steuerdaten für das gewählte Jahr</h2><p>Nur Angaben aus euren Steuerunterlagen oder ausdrücklich geschätzte Werte eintragen. Bei nicht zutreffenden Feldern 0 eingeben; leer bedeutet unbekannt. Alle Werte bleiben lokal verschlüsselt.</p>
+      <form class="fin-form tax-inputs" id="taxProfileForm">
+        <label>Veranlagung<select id="taxFiling"><option value="joint">Zusammenveranlagung (Ehegattensplitting)</option><option value="single">Einzelveranlagung / allein</option></select></label>
+        <label>Umsatzsteuerstatus (geprüft)<select id="taxVat"><option value="unknown">Noch nicht geklärt</option><option value="exempt">Steuerbefreiung bestätigt</option><option value="small">Kleinunternehmerregelung bestätigt</option><option value="regular">Regelbesteuerung / gemischt</option></select></label>
+        <h3 class="wide tax-group-title">Betrieb und Jahresprognose</h3>
+        <label>Einnahmenkorrektur EÜR (+/− €)<input type="number" step="0.01" id="tax_incomeCorrection" placeholder="Optional"></label><label>Ausgabenkorrektur EÜR (+/− €)<input type="number" step="0.01" id="tax_expenseCorrection" placeholder="Optional"></label>
+        <label>Noch erwartete Zahlungseingänge (€)<input type="number" min="0" step="0.01" id="tax_forecastIncome" placeholder="Optional"></label><label>Noch erwartete Betriebsausgaben (€)<input type="number" min="0" step="0.01" id="tax_forecastExpense" placeholder="Optional"></label>
+        <p class="wide fin-muted">Voraussichtlicher Jahresgewinn inkl. Prognose: <strong id="taxForecastProfit"></strong>. Prognosewerte zählen nicht als tatsächliche Buchungen. Korrekturen umfassen z. B. steuerlich geprüfte AfA, Kfz-Privatanteil, Homeoffice und weitere Einnahmen/Ausgaben, ohne Doppelzählung.</p>
+        <h3 class="wide tax-group-title">Einkommen der Familie und Abzüge</h3>
+        <label>Eigener Jahresbruttolohn (zusätzlich zum Betrieb)<input type="number" min="0" step="0.01" id="tax_ownerWage" placeholder="0 falls kein Arbeitslohn"></label><label>Eigene tatsächliche Werbungskosten (€)<input type="number" min="0" step="0.01" id="tax_ownerWorkCosts" placeholder="0 für Pauschbetrag"></label>
+        <label id="taxPartnerWageLabel">Jahresbruttolohn Ehepartner (€)<input type="number" min="0" step="0.01" id="tax_partnerWage" placeholder="Lohnsteuerbescheinigung"></label><label id="taxPartnerCostsLabel">Tatsächliche Werbungskosten Ehepartner (€)<input type="number" min="0" step="0.01" id="tax_partnerWorkCosts" placeholder="0 für Pauschbetrag"></label>
+        <label>Weitere steuerpflichtige Einkünfte (+/− €)<input type="number" step="0.01" id="tax_otherIncome" placeholder="0 falls keine"></label>
+        <label>Bestätigte abzugsfähige Vorsorge-/Sonderausgaben gesamt (€)<input type="number" min="0" step="0.01" id="tax_deductions" placeholder="Beide bei Zusammenveranlagung"></label>
+        <p class="wide fin-muted">Bei Arbeitslohn wird der Arbeitnehmer-Pauschbetrag von 1.230 € je Arbeitnehmer berücksichtigt, wenn keine höheren Werbungskosten eingetragen werden (vereinfachte Berechnung bis zur Höhe des Lohns). Krankenversicherung, Rentenbeiträge, gezahlte Kirchensteuer usw. nur mit tatsächlich abzugsfähigen Beträgen erfassen. Nicht den Nettolohn eintragen.</p>
+        <h3 class="wide tax-group-title">Kinder</h3>
+        <label>Summe zutreffende Kinderfreibeträge (€)<input type="number" min="0" step="0.01" id="tax_childAllowance" placeholder="0 falls keine"></label><label>Kindergeldanspruch im Jahr (€)<input type="number" min="0" step="0.01" id="tax_childBenefit" placeholder="0 falls keiner"></label>
+        <label>Gemeinsame Kinder mit vollem Ganzjahresanspruch<input type="number" id="taxChildCount" min="0" max="12" step="1" value="0"></label><button type="button" class="button light" id="taxChildFill">Orientierungswerte 2026 übernehmen</button>
+        <p class="wide fin-muted">Nur bei gemeinsamer Veranlagung und vollem Ganzjahresanspruch beider Eltern: 2026 insgesamt 9.756 € Freibeträge und 3.108 € Kindergeld je Kind. Sonst individuell anpassen; keine automatische Anspruchsprüfung.</p>
+        <h3 class="wide tax-group-title">Bereits gezahlte Steuern und Rücklagen</h3>
+        <label>Einbehaltene Lohnsteuer (gesamt €)<input type="number" min="0" step="0.01" id="tax_wageTax" placeholder="Lohnsteuerbescheinigung"></label><label>Einbehaltener Solidaritätszuschlag (€)<input type="number" min="0" step="0.01" id="tax_soliPaid" placeholder="0 falls keiner"></label>
+        <label>Anrechenbare Vorauszahlungen (ESt/Soli) für dieses Steuerjahr (€)<input type="number" min="0" step="0.01" id="tax_prepayment" placeholder="Bescheid und Zahlungen abgleichen"></label><button type="button" class="button light" id="taxPrepaymentFill">Erfasste ESt-Zahlungen als Vorschlag übernehmen</button>
+        <label>Geschätzte jährliche Kirchensteuer (€)<input type="number" min="0" step="0.01" id="tax_churchEstimate" placeholder="Leer = nicht berücksichtigt"></label><label>Darauf anrechenbare Kirchensteuerzahlungen (€)<input type="number" min="0" step="0.01" id="tax_churchPaid" placeholder="Leer = nicht berücksichtigt"></label>
+        <label>Für dieses Steuerjahr bereits zurückgelegtes Geld (€)<input type="number" min="0" step="0.01" id="tax_reserved" placeholder="0 wenn nichts gespart"></label>
+        <label class="wide">Offene Fragen / steuerliche Korrekturbelege<textarea id="taxNote" maxlength="500" rows="2"></textarea></label>
+        <button type="submit" class="button green">Steuerdaten verschlüsselt speichern & berechnen</button>
+      </form>
+    </section>
+    <section class="fin-card"><h2>Checkliste Steuererklärung</h2><p id="taxChecklistProgress"></p><div class="tax-checklist" id="taxChecks"></div><button type="button" class="button green" id="taxChecklistSave">Checkliste speichern</button><p class="fin-muted">Die Checkliste bestätigt nur eure Vorbereitung, nicht die steuerrechtliche Vollständigkeit.</p></section>
+    <section class="fin-card tax-export-card"><h2>Steuerunterlagen vorbereiten</h2><p>Jahresübersicht, Eingaben, EÜR-Arbeitsunterlage und Checkliste für die Steuerberatung exportieren. In Mein ELSTER müsst ihr die passenden Formulare selbst ausfüllen und prüfen: Einkommensteuererklärung, Anlage EÜR (soweit zutreffend), Anlage G oder S je nach steuerlicher Einstufung, Anlage N, Vorsorgeaufwand und ggf. Anlage Kind, Umsatzsteuer und Gewerbesteuer.</p><div class="tax-export-actions"><button type="button" id="taxCSV" class="button dark">Jahresübersicht CSV</button><button type="button" id="taxPrint" class="button light">Jahresbericht drucken / PDF</button><a class="button light" href="https://www.elster.de/eportal/" target="_blank" rel="noopener noreferrer">Mein ELSTER öffnen</a></div><p class="fin-muted">Exportdateien enthalten vertrauliche Finanz- und Steuerangaben und sind unverschlüsselt. Diese App übermittelt keine Steuererklärung und ist kein amtliches ELSTER-Programm.</p></section>
+  </div>
+</section>
+
 <script src="/app.js" defer></script>
 <script src="/finance-core.js" defer></script>
 <script src="/finance.js" defer></script>
 <script src="/operations-core.js" defer></script>
 <script src="/operations.js" defer></script>
+<script src="/tax-core.js" defer></script>
+<script src="/tax.js" defer></script>
 <script src="/kunden.js" defer></script>
 </body>
 </html>
