@@ -35,7 +35,7 @@
   </div>
 </div>
 
-<nav class="container finance-nav" aria-label="Interne Bereiche"><button id="openBilling" type="button" class="tab" aria-current="page">Leistungen & Rechnungen</button><button id="openFinance" type="button" class="tab">Finanzen & Steuern</button></nav>
+<nav class="container finance-nav" aria-label="Interne Bereiche"><button id="openBilling" type="button" class="tab" aria-current="page">Leistungen & Rechnungen</button><button id="openFinance" type="button" class="tab">Finanzen & Steuern</button><button id="openOperations" type="button" class="tab">Organisation</button></nav>
 <main id="billingScreen" class="container workspace">
   <section class="editor card">
     <div class="intro"><span class="eyebrow">INTERNES ABRECHNUNGSTOOL</span><h1>Weniger Papier.<br><span>Mehr Zeit.</span></h1><p>Kunden dauerhaft verwalten, Monatsakten fortführen und Rechnungen oder Leistungsnachweise direkt drucken.</p></div>
@@ -188,9 +188,59 @@
   <section class="fin-card"><h2>Unterlagen für die Steuerberatung</h2><ul class="fin-check"><li>Rechnungsoriginale, Leistungsnachweise und Zahlungsdaten</li><li>Kontoauszüge und Ausgabenbelege</li><li>Krankenkassenbescheide, Einkommensteuer-Vorauszahlungen und Versicherungsnachweise</li><li>Abrechnung zur Fahrzeugnutzung und Homeoffice/Miete, Lohnsteuerbescheinigung bei Zusammenveranlagung</li><li>Anerkennung und Prüfung der Umsatzsteuerbefreiung; bei Personal später Lohnbuchhaltung</li></ul><p class="fin-muted">Das vorhandene verschlüsselte Backup umfasst künftig auch die Finanzdaten. Backup-Funktion im Leistungsportal nutzen.</p></section>
 </section>
 
+<section id="operationsScreen" class="container finance-screen ops-screen" hidden>
+  <div class="fin-heading"><div><span class="eyebrow">GRAFSCHAFTER · ORGANISATION</span><h1>Organisation</h1><p>Kundenbudgets, Einsatzplanung und Belege an einem Ort.</p></div><div class="ops-header-actions"><button type="button" class="button light" id="opsBackup">Backup sichern</button><button type="button" class="button light" id="opsLock">Tresor sperren</button></div></div>
+  <nav class="finance-nav ops-tabs" aria-label="Organisationsbereiche"><button type="button" class="tab" data-ops-tab="budget" aria-current="page">Pflegebudgets</button><button type="button" class="tab" data-ops-tab="calendar">Einsatzplanung</button><button type="button" class="tab" data-ops-tab="receipts">Digitale Belege</button></nav>
+  <p id="opsMessage" class="fin-message" role="status" aria-live="polite"></p>
+  <div id="opsBudgetPanel">
+    <section class="fin-card"><div class="fin-card-title"><div><h2>Budget je Kunde</h2><p>Bestätigten verfügbaren Betrag der Pflegekasse ab einem Stichtag eintragen; Verbrauch erst nach Abgleich erfassen.</p></div></div>
+      <div class="fin-scroll"><table class="fin-table"><thead><tr><th>Kunde</th><th>Budgetart / Zeitraum</th><th>Bestätigt verfügbar ab Stichtag</th><th>Erfasster Verbrauch</th><th>Restbetrag</th><th>Aktion</th></tr></thead><tbody id="opsBudgetRows"></tbody></table></div>
+      <details open><summary>Budget anlegen</summary><form id="opsBudgetForm" class="fin-form">
+        <label>Kunde<select id="opsBudgetClient" required></select></label><label>Budgetart<select id="opsBudgetMode"><option value="45b">Entlastungsbetrag (§ 45b)</option><option value="39">Gemeinsamer Jahresbetrag (§ 42a)</option></select></label>
+        <label>Stichtag (Beginn inkl.)<input type="date" id="opsBudgetFrom" required></label><label>Zeitraum bis<input type="date" id="opsBudgetUntil" required></label>
+        <label>Verfügbarer Betrag laut Pflegekasse (€)<input type="number" id="opsBudgetAmount" min="0" step="0.01" required></label><label>Notiz / Bescheidreferenz<input id="opsBudgetNote" maxlength="200" placeholder="Optional"></label>
+        <button type="submit" class="button green">Budget speichern</button>
+      </form></details>
+      <p class="fin-muted">Gesetzliche Orientierungswerte: § 45b bis 131 € monatlich; nicht verbrauchte Beträge können bis Ende Juni des Folgejahres übertragen werden. § 42a bis 3.539 € im Kalenderjahr ab Pflegegrad 2, gemeinsam für Verhinderungs- und Kurzzeitpflege. Individuellen Anspruch, Genehmigung, Vorverbrauch, Übertrag und externe Leistungserbringer mit der Kasse prüfen. Keine automatische Aufstockung oder Erstattungszusage.</p>
+    </section>
+    <section class="fin-card"><h2>Budgetverbrauch erfassen</h2><p>Eine tatsächlich zulasten des Budgets erfasste Rechnung oder externe Leistung übernehmen. Rechnungsbetrag und Belastungsdatum mit der Kasse abgleichen.</p><form id="opsChargeForm" class="fin-form">
+      <label>Budget auswählen<select id="opsChargeBudget" required></select></label><label>Vorhandene Rechnung (optional)<select id="opsChargeInvoice"></select></label>
+      <label>Belastungsdatum<input id="opsChargeDate" type="date" required></label><label>Belasteter Betrag (€)<input id="opsChargeAmount" type="number" min="0.01" step="0.01" required></label>
+      <label>Rechnung / externe Belegreferenz<input id="opsChargeReference" maxlength="120" required></label><label>Notiz<input id="opsChargeNote" maxlength="200"></label><button type="submit" class="button green">Verbrauch verbuchen</button>
+    </form><div class="fin-scroll"><table class="fin-table"><thead><tr><th>Datum</th><th>Kunde</th><th>Budget</th><th>Referenz</th><th>Betrag</th><th>Aktion</th></tr></thead><tbody id="opsChargeRows"></tbody></table></div></section>
+    <section class="fin-card"><h2>Gespeicherte Monatsakten zur Orientierung</h2><p>Die Beträge werden aus den gespeicherten Einsätzen berechnet. Sie werden nicht automatisch vom bestätigten Pflegebudget abgezogen.</p><div class="fin-scroll"><table class="fin-table"><thead><tr><th>Kunde</th><th>Leistungsmonat</th><th>Abrechnungsart</th><th>Betrag</th><th>Rechnungsstatus</th></tr></thead><tbody id="opsEstimateRows"></tbody></table></div></section>
+  </div>
+  <div id="opsCalendarPanel" hidden>
+    <section class="fin-card"><div class="fin-card-title"><div><h2>Wochenplanung</h2><p>Einzel- und Serientermine, Überschneidungen und erledigte Einsätze.</p></div><div class="ops-week-filter"><button id="opsPreviousWeek" class="small-button" type="button" aria-label="Vorherige Woche">←</button><label>Woche ab<input id="opsWeek" type="date"></label><button id="opsNextWeek" class="small-button" type="button" aria-label="Nächste Woche">→</button></div></div>
+      <div class="fin-mini-grid ops-week-stats"><div><small>Geplant</small><strong id="opsWeekCount">0</strong></div><div><small>Geplante Stunden</small><strong id="opsWeekHours">0</strong></div><div><small>Übernommen</small><strong id="opsWeekDone">0</strong></div></div><div id="opsWeekGrid" class="ops-week-grid"></div><p class="fin-muted">Überschneidungen werden bei gleicher Einsatzkraft oder gleichem Kunden markiert. Geplante Termine zählen noch nicht als erbrachte Leistungen. Übernehmen erst nach tatsächlichem Einsatz; bei abweichenden Zeiten in der Monatsakte korrigieren.</p>
+    </section>
+    <section class="fin-card"><h2>Termin hinzufügen</h2><form id="opsScheduleForm" class="fin-form">
+      <label>Kunde<select id="opsScheduleClient" required></select></label><label>Einsatzkraft<input id="opsScheduleStaff" maxlength="80" placeholder="Name / Kürzel" required></label>
+      <label>Abrechnungsart<select id="opsScheduleMode"><option value="45b">Entlastungsbetrag</option><option value="39">Verhinderungspflege</option><option value="privat">Privat</option></select></label><label>Leistung<select id="opsScheduleActivity"></select></label>
+      <label>Datum / erster Termin<input id="opsScheduleDate" type="date" required></label><label>Wiederholung<select id="opsScheduleRepeat"><option value="once">Einmalig</option><option value="weekly">Wöchentlich am selben Wochentag</option></select></label>
+      <label id="opsRepeatUntilWrap" hidden>Letzter Termin spätestens<input id="opsScheduleUntil" type="date"></label><label>Beginn<input id="opsScheduleStart" type="time" required></label>
+      <label>Ende<input id="opsScheduleEnd" type="time" required></label><label>Pause (Minuten)<input id="opsSchedulePause" type="number" min="0" step="1" value="0" required></label>
+      <button type="submit" class="button green">Termin speichern</button>
+    </form><p class="fin-muted">Eine bestehende Rechnung wird durch die Terminübernahme nicht verändert. Pro Kunde und Monat unterstützt das Leistungsportal weiterhin nur eine Monatsakte mit einer Abrechnungsart.</p></section>
+    <section class="fin-card"><h2>Einzel- und Serienregeln</h2><div class="fin-scroll"><table class="fin-table"><thead><tr><th>Kunde</th><th>Zeitraum</th><th>Uhrzeit</th><th>Rhythmus</th><th>Aktion</th></tr></thead><tbody id="opsRuleRows"></tbody></table></div></section>
+  </div>
+  <div id="opsReceiptsPanel" hidden>
+    <section class="fin-card"><div class="fin-card-title"><div><h2>Digitale Belege</h2><p>Foto oder PDF zu einer bereits gebuchten Ausgabe hinzufügen – oder eine neue Ausgabe mit Beleg erfassen.</p></div><div><small>Lokaler Dateispeicher</small><strong class="fin-big" id="opsReceiptStorage"></strong></div></div>
+      <form id="opsReceiptForm" class="fin-form"><label class="wide">Ausgabe zuordnen<select id="opsReceiptExpense"><option value="">Neue Ausgabe mit Beleg anlegen</option></select></label>
+        <div id="opsNewExpenseFields" class="ops-receipt-fields wide"><label>Kategorie<select id="opsReceiptCategory" required></select></label><label>Zahlungsdatum<input id="opsReceiptDate" type="date" required></label><label>Betrag (€)<input id="opsReceiptAmount" type="number" min="0.01" step="0.01" required></label><label>Belegreferenz<input id="opsReceiptRef" maxlength="160" placeholder="z. B. Tankbeleg 001" required></label><label class="wide">Notiz (keine Kundendaten)<input id="opsReceiptNote" maxlength="200"></label></div>
+        <label class="wide">Belegdatei auswählen<input id="opsReceiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label><div class="wide ops-camera-row"><button type="button" class="button light" id="opsCameraButton">Foto mit Handykamera aufnehmen</button><input id="opsReceiptCamera" type="file" accept="image/*" capture="environment" hidden><span id="opsSelectedFile" class="fin-muted" aria-live="polite"></span></div><button class="button green" type="submit">Beleg verschlüsselt speichern</button>
+      </form><p class="fin-muted">JPG, PNG, WebP oder PDF. Max. 1 MB pro Datei und 3 MB insgesamt. Bei größeren Fotos kann eine verkleinerte Arbeitskopie erstellt werden. Originale unverändert und separat aufbewahren. Kein revisionssicheres Steuerarchiv und keine automatische Texterkennung.</p>
+    </section>
+    <section class="fin-card"><div class="fin-card-title"><div><h2>Belegübersicht</h2><p>Originale bzw. Arbeitskopien herunterladen; die zugehörigen Ausgaben erscheinen in „Finanzen & Steuern“.</p></div><label>Monat filtern<input id="opsReceiptMonth" type="month"></label></div><div class="fin-scroll"><table class="fin-table"><thead><tr><th>Zahlungsdatum</th><th>Kategorie / Referenz</th><th>Betrag</th><th>Datei</th><th>Aktion</th></tr></thead><tbody id="opsReceiptRows"></tbody></table></div></section>
+    <section class="fin-card"><h2>Ausgaben ohne angehängten Beleg</h2><div class="fin-scroll"><table class="fin-table"><thead><tr><th>Datum</th><th>Kategorie / Referenz</th><th>Betrag</th><th>Aktion</th></tr></thead><tbody id="opsMissingRows"></tbody></table></div></section>
+  </div>
+</section>
+
 <script src="/app.js" defer></script>
 <script src="/finance-core.js" defer></script>
 <script src="/finance.js" defer></script>
+<script src="/operations-core.js" defer></script>
+<script src="/operations.js" defer></script>
 <script src="/kunden.js" defer></script>
 </body>
 </html>

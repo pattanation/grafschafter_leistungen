@@ -122,12 +122,16 @@ async function boot(database){
   });
   vm.runInContext(readFileSync(new URL("../finance-core.js",import.meta.url),"utf8"),context);
   window.GrafschafterFinanceCore=context.GrafschafterFinanceCore;
+  vm.runInContext(readFileSync(new URL("../operations-core.js",import.meta.url),"utf8"),context);
+  window.GrafschafterOperationsCore=context.GrafschafterOperationsCore;
+  let opsContext;
+  window.GrafschafterOperationsUI={show(v){opsContext=v;},clear(){opsContext=null;}};
   let financeContext;
   window.GrafschafterFinanceUI={show(v){financeContext=v;},clear(){financeContext=null;}};
   vm.runInContext(source,context,{timeout:10000});
   await wait(70);
   return {
-    node,app,store,events,getFinance:()=>financeContext,
+    node,app,store,events,getFinance:()=>financeContext,getOps:()=>opsContext,
     setForm(changes,visits){
       Object.assign(current.fields,changes);
       node("customer").value=current.fields.customer;
@@ -264,4 +268,52 @@ test("finance records persist in the existing encrypted vault across lock and re
   await two.node("registerInvoice").emit("click");
   await two.node("openFinance").emit("click");
   assert.equal(two.getFinance().book.invoices.length,1);
+});
+
+
+test("operations and receipt copies stay encrypted; completed appointment updates the actual monthly ledger",async()=>{
+  const one=await boot();
+  await setupVault(one);
+  const d="2026-10-09";
+  one.setForm({customer:"Nur Test Organisation",invoiceNo:"GA-OP-1",invoiceDate:d,rate:"38.50"},[]);
+  await one.node("kundeSpeichern").emit("click");
+  await one.node("openOperations").emit("click");
+  let c=one.getOps();
+  const client=c.customers[0].id;
+  const ops=clone(c.ops);
+  ops.rules.push({id:"test-plan",client,mode:"45b",activity:"Haushaltshilfe",from:d,until:d,start:"09:00",end:"11:00",pause:0,staff:"Testkraft",repeat:false});
+  ops.budgets.push({id:"test-budget",client,mode:"45b",from:"2026-10-01",until:"2026-10-31",amount:13100,note:"Test-Privat-Notiz"});
+  ops.charges.push({id:"test-charge",budget:"test-budget",date:d,amount:7700,reference:"proof"});
+  const bytes=Buffer.from("%PDF-1.4\n%%EOF");
+  ops.receipts.push({id:"test-receipt",expense:"test-expense",added:d,file:{name:"Test-Geheim.pdf",type:"application/pdf",size:bytes.length,data:bytes.toString("base64")}});
+  const book=clone(c.book);
+  book.expenses.push({id:"test-expense",date:d,amount:2000,category:"fuel",reference:"test-expense-ref",note:""});
+  await c.save(ops,book);
+  const updated=await c.transfer("test-plan/"+d);
+  assert.equal(updated.ops.completed.length,1);
+  assert.equal(updated.customers[0].months["2026-10"].snapshot.visits[0].start,"09:00");
+  assert.equal(one.getForm().visits[0].start,"09:00","currently open editor must not overwrite transferred visit");
+  await assert.rejects(()=>c.transfer("test-plan/"+d),/bereits übernommen/);
+  let ciphertext=JSON.stringify(one.store.records.get("primary"));
+  assert.ok(!ciphertext.includes("Test-Geheim")&&!ciphertext.includes("Test-Privat-Notiz"));
+  await one.node("openBilling").emit("click");
+  const two=await boot(one.store);await unlockVault(two);
+  await two.node("openOperations").emit("click");
+  c=two.getOps();
+  assert.equal(c.ops.budgets[0].amount,13100);
+  assert.equal(c.ops.receipts[0].file.data,bytes.toString("base64"));
+  assert.equal(c.book.expenses[0].amount,2000);
+  assert.equal(c.customers[0].months["2026-10"].snapshot.visits.length,1);
+});
+
+test("stale second tab cannot overwrite newer encrypted vault contents",async()=>{
+  const one=await boot();await setupVault(one);
+  const two=await boot(one.store);await unlockVault(two);
+  await one.node("openOperations").emit("click");
+  await two.node("openOperations").emit("click");
+  const a=one.getOps(),b=two.getOps();
+  await a.save(a.ops,{...a.book,rate:35});
+  await assert.rejects(()=>b.save(b.ops,{...b.book,rate:40}),/anderen Tab/);
+  const third=await boot(one.store);await unlockVault(third);await third.node("openOperations").emit("click");
+  assert.equal(third.getOps().book.rate,35);
 });

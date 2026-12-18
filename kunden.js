@@ -8,6 +8,8 @@
   const app = window.GrafschafterApp;
   const financeCore=window.GrafschafterFinanceCore;
   const financeUI=window.GrafschafterFinanceUI;
+  const opsCore=window.GrafschafterOperationsCore;
+  const opsUI=window.GrafschafterOperationsUI;
   const $ = (id) => document.getElementById(id);
   const enc = new TextEncoder();
   const dec = new TextDecoder();
@@ -26,7 +28,7 @@
     $("kundenStatus").dataset.kind=kind;
   }
   function newVault(){
-    return {version:1,customers:[],business:{},lastCustomerId:null,lastMonth:null,...(financeCore?{finance:financeCore.blank()}:{})};
+    return {version:1,customers:[],business:{},lastCustomerId:null,lastMonth:null,...(financeCore?{finance:financeCore.blank()}:{}),...(opsCore?{operations:opsCore.blank()}:{})};
   }
   function toB64(bytes) {
     let out="";
@@ -60,6 +62,7 @@
     if(typeof data.lastCustomerId!=="string")data.lastCustomerId=null;
     if(typeof data.lastMonth!=="string")data.lastMonth=null;
     if(financeCore)data.finance=financeCore.normalize(data.finance);
+    if(opsCore)data.operations=opsCore.normalize(data.operations);
     return data;
   }
   async function decryptSeal(record,password){
@@ -73,9 +76,9 @@
   }
   async function sealVault(model,key,saltBytes) {
     const iv=randomBytes(12);
-    const ciphertext=await cryptoApi.subtle.encrypt(
-      {name:"AES-GCM",iv},key,enc.encode(JSON.stringify(model))
-    );
+    const bytes=enc.encode(JSON.stringify(model));
+    if(bytes.length>8900000)throw Error("Tresor ist zu groß. Bitte zuerst vorhandene Belegkopien sicher archivieren und Platz schaffen.");
+    const ciphertext=await cryptoApi.subtle.encrypt({name:"AES-GCM",iv},key,bytes);
     return {
       format:"grafschafter-vault",version:1,iterations:ITERATIONS,algorithm:"AES-256-GCM",
       salt:toB64(saltBytes),iv:toB64(iv),cipher:toB64(new Uint8Array(ciphertext)),
@@ -105,7 +108,17 @@
   function writeSeal(record){
     return new Promise((resolve,reject)=>{
       const tx=db.transaction("vault","readwrite");
-      tx.objectStore("vault").put(record,RECORD);
+      const store=tx.objectStore("vault"),expected=seal;
+      const request=store.get(RECORD);
+      request.onsuccess=()=>{
+        const current=request.result||null;
+        if((current?.cipher||null)!==(expected?.cipher||null)||(current?.salt||null)!==(expected?.salt||null)){
+          reject(Error("Der Tresor wurde in einem anderen Tab geändert. Bitte diesen Tab neu laden und erneut entsperren; keine Daten wurden überschrieben."));
+          tx.abort?.();return;
+        }
+        store.put(record,RECORD);
+      };
+      request.onerror=()=>reject(request.error||Error("Tresorstand konnte nicht geprüft werden."));
       tx.oncomplete=()=>resolve();
       tx.onerror=()=>reject(tx.error||Error("Speichern fehlgeschlagen."));
       tx.onabort=()=>reject(tx.error||Error("Speichern abgebrochen."));
@@ -324,7 +337,7 @@
       await flush();
       recovering=true;
       try{app.restore(app.freshDocument(app.currentMonth()));}finally{recovering=false;}
-      financeUI?.clear();
+      opsUI?.clear();financeUI?.clear();
       cryptoKey=null;salt=null;vault=null;customerId=null;seal=await readSeal();
       $("vaultPassword").value="";$("vaultConfirm").value="";
       $("vaultError").textContent="";
@@ -418,10 +431,10 @@
     busy=true;
     try{
       const file=pendingImport;
-      if(file.size>10000000)throw Error("Backup ist zu groß.");
+      if(file.size>12500000)throw Error("Backup ist zu groß.");
       const obj=JSON.parse(await file.text());
       const {data,localKey,localSalt}=await decryptSeal(obj,password);
-      if(!confirm("ACHTUNG: Die aktuell gespeicherten "+vault.customers.length+" Kundenakten auf diesem Gerät werden vollständig durch "+data.customers.length+" Kundenakten aus der Sicherung ERSETZT. Auch gespeicherte Finanzdaten werden durch den Backup-Stand ersetzt. Fortfahren?"))return;
+      if(!confirm("ACHTUNG: Die aktuell gespeicherten "+vault.customers.length+" Kundenakten auf diesem Gerät werden vollständig durch "+data.customers.length+" Kundenakten aus der Sicherung ERSETZT. Auch Finanzdaten, Pflegebudgets, Einsatzplanung und Belegkopien werden durch den Backup-Stand ersetzt. Fortfahren?"))return;
       clearTimeout(timer);timer=null;
       await currentSave.catch(()=>{});
       await writeSeal(obj);
@@ -459,6 +472,7 @@
     busy=true;
     try{
       await flush();
+      opsUI?.clear();
       vault.finance=financeCore.normalize(vault.finance);
       financeUI.show({book:financeCore.normalize(vault.finance),customers:JSON.parse(JSON.stringify(vault.customers)),save:saveFinance});
     }catch(error){alert("Finanzübersicht nicht verfügbar: "+error.message);}
@@ -483,8 +497,71 @@
     }catch(error){vault.finance=previous;alert(error.message);}
     finally{busy=false;}
   }
+  function operationsData(){
+    return {ops:opsCore.normalize(vault.operations),book:financeCore.normalize(vault.finance),customers:JSON.parse(JSON.stringify(vault.customers))};
+  }
+  async function saveOperations(nextOps,nextBook){
+    if(!vault||!cryptoKey||busy)throw Error("Tresor gesperrt oder beschäftigt.");
+    busy=true;
+    const oldOps=vault.operations,oldBook=vault.finance;
+    try{
+      vault.operations=opsCore.normalize(nextOps);
+      if(nextBook!==undefined)vault.finance=financeCore.normalize(nextBook);
+      await persist();
+      return operationsData();
+    }catch(err){vault.operations=oldOps;vault.finance=oldBook;throw err;}
+    finally{busy=false;}
+  }
+  async function transferOperation(key){
+    if(!vault||!cryptoKey||busy)throw Error("Tresor gesperrt oder beschäftigt.");
+    busy=true;
+    const oldOps=vault.operations;
+    let client,previous,chosen,previousUpdated,previousMode;
+    try{
+      const now=new Date(),date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+      const {next,visit}=opsCore.complete(opsCore.normalize(vault.operations),key,date);
+      client=vault.customers.find(c=>c.id===visit.client);if(!client)throw Error("Kundenakte nicht gefunden.");
+      chosen=visit.date.slice(0,7);previous=client.months[chosen];previousUpdated=client.updatedAt;previousMode=client.lastMode;
+      const rec=previous?.snapshot?JSON.parse(JSON.stringify(previous.snapshot)):app.freshDocument(chosen,{...vault.business,...client.profile});
+      const visits=Array.isArray(rec.visits)?rec.visits.filter(v=>v&&(v.date||v.start||v.end)):[];
+      const book=financeCore.normalize(vault.finance);
+      if(book.invoices.some(i=>!i.voided&&(i.source===client.id+"/"+chosen||i.number.toLowerCase()===String(rec.fields.invoiceNo||"").trim().toLowerCase())))throw Error("Für diesen Monat ist bereits eine gestellte Rechnung erfasst. Keine nachträgliche automatische Änderung; Korrektur separat prüfen.");
+      if(visits.length&&rec.mode!==visit.mode)throw Error("Diese Monatsakte hat bereits eine andere Abrechnungsart. Bitte getrennt dokumentieren; kein Überschreiben.");
+      if(rec.fields.staff&&visits.length&&rec.fields.staff.trim().toLowerCase()!==visit.staff.toLowerCase())throw Error("Diese Monatsakte hat bereits eine andere Einsatzkraft. Bitte getrennt dokumentieren.");
+      if(visits.length>=150)throw Error("Monatsakte hat bereits 150 Einsätze.");
+      if(visits.some(v=>v.date===visit.date&&v.start<visit.end&&visit.start<v.end))throw Error("In der Monatsakte existiert bereits ein zeitlich überlappender Einsatz. Bitte prüfen.");
+      rec.mode=visit.mode;rec.fields.month=chosen;rec.fields.staff=visit.staff;
+      if(visit.mode==="privat")rec.direct=false;
+      rec.visits=[...visits,{id:cryptoApi.randomUUID(),date:visit.date,start:visit.start,end:visit.end,breakMinutes:visit.pause,activity:visit.activity,note:""}];
+      const time=new Date().toISOString();
+      client.months[chosen]={snapshot:rec,updatedAt:time};client.updatedAt=time;client.lastMode=visit.mode;
+      vault.operations=next;
+      await persist();
+      // Refresh the underlying editor to prevent a later autosave from overwriting the transferred visit.
+      if(customerId===client.id&&month===chosen)loadMonthFromVault(chosen);
+      else renderPanel();
+      return operationsData();
+    }catch(err){
+      vault.operations=oldOps;
+      if(client&&chosen){if(previous)client.months[chosen]=previous;else delete client.months[chosen];client.updatedAt=previousUpdated;client.lastMode=previousMode;}
+      throw err;
+    }finally{busy=false;}
+  }
+  async function openOperations(){
+    if(!vault||busy||!opsUI)return;
+    busy=true;
+    try{
+      await flush();
+      financeUI?.clear();opsUI?.clear();
+      opsUI.show({...operationsData(),save:saveOperations,transfer:transferOperation});
+    }catch(err){alert("Organisation nicht verfügbar: "+err.message);}
+    finally{busy=false;}
+  }
+  $("openOperations").addEventListener("click",openOperations);
+  $("opsBackup").addEventListener("click",exportBackup);
+  $("opsLock").addEventListener("click",lockVault);
   $("openFinance").addEventListener("click",openFinance);
-  $("openBilling").addEventListener("click",()=>{if(!busy)financeUI?.clear();});
+  $("openBilling").addEventListener("click",()=>{if(!busy){opsUI?.clear();financeUI?.clear();}});
   $("registerInvoice").addEventListener("click",registerInvoice);
   $("vaultForm").addEventListener("submit",unlockOrCreate);
   $("kundeNeu").addEventListener("click",newCustomer);
