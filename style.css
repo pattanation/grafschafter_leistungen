@@ -172,3 +172,7 @@ body.vault-is-locked .workspace{pointer-events:none;user-select:none;filter:blur
  body.tax-print #taxScreen *{visibility:visible!important}
  body.tax-print .fin-table td:last-child{min-width:0}
 }
+
+/* Fahrtkosten */
+.trip-table td small{display:block;color:#596e62;font-size:12px;white-space:normal;max-width:230px;margin-top:3px}.trip-actions{display:flex;gap:8px;flex-wrap:wrap}.trip-table td:last-child{display:flex;gap:6px;flex-wrap:wrap}.trip-odo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fin-form .trip-check{display:flex;flex-direction:row;align-items:center}.fin-form .trip-check input{width:auto}.trip-table td{vertical-align:top}
+@media(max-width:600px){.trip-odo{grid-template-columns:1fr}.trip-actions>*{width:100%;text-align:center}}
