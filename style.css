@@ -176,3 +176,10 @@ body.vault-is-locked .workspace{pointer-events:none;user-select:none;filter:blur
 /* Fahrtkosten */
 .trip-table td small{display:block;color:#596e62;font-size:12px;white-space:normal;max-width:230px;margin-top:3px}.trip-actions{display:flex;gap:8px;flex-wrap:wrap}.trip-table td:last-child{display:flex;gap:6px;flex-wrap:wrap}.trip-odo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fin-form .trip-check{display:flex;flex-direction:row;align-items:center}.fin-form .trip-check input{width:auto}.trip-table td{vertical-align:top}
 @media(max-width:600px){.trip-odo{grid-template-columns:1fr}.trip-actions>*{width:100%;text-align:center}}
+
+/* Fahrtenimport bleibt sichtbar, auch ohne Browser-Dialoge. */
+.trip-import-card .trip-actions{align-items:flex-end;flex-wrap:wrap}
+.trip-file-label{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%;font-weight:600;flex:1}
+.trip-file-label input{width:100%;max-width:100%;min-width:0;padding:10px;border:1px solid #d1d9d3;border-radius:8px;background:#fff}
+.trip-import-card .button:disabled{opacity:.5;cursor:not-allowed}
+.trip-import-alternative{margin-top:12px}.trip-import-alternative summary{cursor:pointer;font-size:.9rem}.trip-import-alternative label,.trip-import-alternative textarea{display:block;width:100%;margin:8px 0}.trip-import-alternative textarea{resize:vertical;min-height:80px}

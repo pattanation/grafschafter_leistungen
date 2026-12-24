@@ -83,6 +83,25 @@ const server=spawn("python3",["-m","http.server","8765","--bind","127.0.0.1"],{s
   await page.waitForFunction(()=>document.querySelector("#tripMessage").textContent.includes("Fahrt verschlüsselt gespeichert"));
   assert.match(await page.locator("#tripMonthKm").innerText(),/12,4/);
   assert.match(await page.locator("#tripExpense").innerText(),/3,72/);
+  // Actual file selection, staged preview, explicit save, duplicate handling, and wrong-file feedback.
+  const importDate=await page.locator("#tripDate").inputValue();
+  const syntheticRow={id:"synthetic-file-route",date:importDate,order:1,from:"Test Import Start",to:"Test Import Ziel",fromAddress:"Testweg 3",toAddress:"Testweg 4",km:7.3,kind:"route",source:"Synthetischer Import"};
+  await page.locator("#tripImportFile").setInputFiles({name:"wrong.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"grafschafter-route-check-v1",rows:[]}))});
+  await page.waitForFunction(()=>document.querySelector("#tripImportStatus").textContent.includes("Adress- und Terminauszug"));
+  assert.equal(await page.locator("#tripImportCommit").isDisabled(),true);
+  const importFile={name:"Test_Import.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({format:"grafschafter-trips-v1",rows:[syntheticRow]}))};
+  await page.locator("#tripImportFile").setInputFiles(importFile);
+  await page.waitForFunction(()=>document.querySelector("#tripImportStatus").textContent.includes("1 Einträge erkannt"));
+  assert.equal(await page.locator("#tripImportCommit").isEnabled(),true);
+  await page.locator("#tripImportCommit").click();
+  await page.waitForFunction(()=>document.querySelector("#tripImportStatus").textContent.includes("1 neu"));
+  assert.match(await page.locator("#tripDraftMonthKm").innerText(),/7,3/);
+  assert.match(await page.locator("#tripRows").innerText(),/Test Import Ziel/);
+  await page.locator("#tripImportFile").setInputFiles(importFile);
+  await page.waitForFunction(()=>document.querySelector("#tripImportStatus").textContent.includes("1 Einträge erkannt"));
+  await page.locator("#tripImportCommit").click();
+  await page.waitForFunction(()=>document.querySelector("#tripImportStatus").textContent.includes("1 bereits vorhanden"));
+  assert.equal(await page.locator("#tripRows tr").count(),2);
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,"mobile trip width");
   await page.locator("#tripLock").click();await page.locator("#vaultOverlay").waitFor({state:"visible"});
@@ -91,6 +110,7 @@ const server=spawn("python3",["-m","http.server","8765","--bind","127.0.0.1"],{s
   await page.locator("#vaultOverlay").waitFor({state:"hidden"});
   await page.locator("#openTrips").click();await page.locator("#tripScreen").waitFor({state:"visible"});
   assert.match(await page.locator("#tripRows").innerText(),/Synthetischer Kunde/);
+  assert.match(await page.locator("#tripRows").innerText(),/Test Import Ziel/);
   await page.locator("#openBilling").click();await page.locator("#billingScreen").waitFor({state:"visible"});
   assert.equal(await page.locator("#tripScreen").isVisible(),false);
   assert.deepEqual(errors,[]);
