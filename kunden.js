@@ -12,6 +12,7 @@
   const opsUI=window.GrafschafterOperationsUI;
   const taxCore=window.GrafschafterTaxCore;
   const taxUI=window.GrafschafterTaxUI;
+  const tripCore=window.GrafschafterTripsCore,tripUI=window.GrafschafterTripsUI;
   const $ = (id) => document.getElementById(id);
   const enc = new TextEncoder();
   const dec = new TextDecoder();
@@ -30,7 +31,7 @@
     $("kundenStatus").dataset.kind=kind;
   }
   function newVault(){
-    return {version:1,customers:[],business:{},lastCustomerId:null,lastMonth:null,...(financeCore?{finance:financeCore.blank()}:{}),...(opsCore?{operations:opsCore.blank()}:{}),...(taxCore?{tax:taxCore.blank()}:{})};
+    return {version:1,customers:[],business:{},lastCustomerId:null,lastMonth:null,...(financeCore?{finance:financeCore.blank()}:{}),...(opsCore?{operations:opsCore.blank()}:{}),...(taxCore?{tax:taxCore.blank()}:{}),...(tripCore?{trips:tripCore.blank()}:{})};
   }
   function toB64(bytes) {
     let out="";
@@ -66,6 +67,7 @@
     if(financeCore)data.finance=financeCore.normalize(data.finance);
     if(opsCore)data.operations=opsCore.normalize(data.operations);
     if(taxCore)data.tax=taxCore.normalize(data.tax);
+    if(tripCore)data.trips=tripCore.normalize(data.trips);
     return data;
   }
   async function decryptSeal(record,password){
@@ -342,7 +344,7 @@
       await flush();
       recovering=true;
       try{app.restore(app.freshDocument(app.currentMonth()));}finally{recovering=false;}
-      taxUI?.clear();opsUI?.clear();financeUI?.clear();
+      tripUI?.clear();taxUI?.clear();opsUI?.clear();financeUI?.clear();
       cryptoKey=null;salt=null;vault=null;customerId=null;seal=await readSeal();
       $("vaultPassword").value="";$("vaultConfirm").value="";
       $("vaultError").textContent="";
@@ -439,7 +441,7 @@
       if(file.size>12500000)throw Error("Backup ist zu groß.");
       const obj=JSON.parse(await file.text());
       const {data,localKey,localSalt}=await decryptSeal(obj,password);
-      if(!confirm("ACHTUNG: Die aktuell gespeicherten "+vault.customers.length+" Kundenakten auf diesem Gerät werden vollständig durch "+data.customers.length+" Kundenakten aus der Sicherung ERSETZT. Auch Finanzdaten, Steuerprofile, Monatsabschlüsse, Pflegebudgets, Einsatzplanung und Belegkopien werden durch den Backup-Stand ersetzt. Fortfahren?"))return;
+      if(!confirm("ACHTUNG: Die aktuell gespeicherten "+vault.customers.length+" Kundenakten auf diesem Gerät werden vollständig durch "+data.customers.length+" Kundenakten aus der Sicherung ERSETZT. Auch Finanzdaten, Steuerprofile, Monatsabschlüsse, Pflegebudgets, Einsatzplanung, Fahrten und Belegkopien werden durch den Backup-Stand ersetzt. Fortfahren?"))return;
       clearTimeout(timer);timer=null;
       await currentSave.catch(()=>{});
       await writeSeal(obj);
@@ -478,7 +480,7 @@
     busy=true;
     try{
       await flush();
-      taxUI?.clear();opsUI?.clear();
+      tripUI?.clear();taxUI?.clear();opsUI?.clear();
       vault.finance=financeCore.normalize(vault.finance);
       financeUI.show({book:financeCore.normalize(vault.finance),customers:JSON.parse(JSON.stringify(vault.customers)),save:saveFinance});
     }catch(error){alert("Finanzübersicht nicht verfügbar: "+error.message);}
@@ -559,7 +561,7 @@
     busy=true;
     try{
       await flush();
-      taxUI?.clear();financeUI?.clear();opsUI?.clear();
+      tripUI?.clear();taxUI?.clear();financeUI?.clear();opsUI?.clear();
       opsUI.show({...operationsData(),save:saveOperations,transfer:transferOperation});
     }catch(err){alert("Organisation nicht verfügbar: "+err.message);}
     finally{busy=false;}
@@ -580,11 +582,28 @@
       await flush();
       vault.tax=taxCore.syncMonths(taxCore.normalize(vault.tax),financeCore.normalize(vault.finance),new Date().toISOString(),String(new Date().getFullYear()));
       await persist();
-      taxUI.clear();opsUI?.clear();financeUI?.clear();
+      tripUI?.clear();taxUI.clear();opsUI?.clear();financeUI?.clear();
       taxUI.show({...taxData(),save:saveTax});
     }catch(error){alert("Steuerübersicht nicht verfügbar: "+error.message);}
     finally{busy=false;}
   }
+  async function saveTrips(next){
+    if(!vault||!cryptoKey||busy)throw Error("Tresor gesperrt oder beschäftigt.");
+    busy=true;const previous=vault.trips;
+    try{vault.trips=tripCore.normalize(next);await persist();}
+    catch(e){vault.trips=previous;throw e;}finally{busy=false;}
+  }
+  async function openTrips(){
+    if(!vault||busy||!tripUI)return;
+    if(taxUI?.hasUnsaved?.()&&!confirm("Ungespeicherte Steuerdaten verwerfen?"))return;
+    busy=true;
+    try{await flush();tripUI.clear();taxUI?.clear();opsUI?.clear();financeUI?.clear();
+      tripUI.show({book:tripCore.normalize(vault.trips),customers:JSON.parse(JSON.stringify(vault.customers)),save:saveTrips});}
+    catch(e){alert("Fahrten nicht verfügbar: "+e.message);}finally{busy=false;}
+  }
+  $("openTrips").addEventListener("click",openTrips);
+  $("tripBackup").addEventListener("click",exportBackup);
+  $("tripLock").addEventListener("click",lockVault);
   $("openTax").addEventListener("click",openTax);
   $("taxBackup").addEventListener("click",()=>{if(taxUI?.hasUnsaved?.()){alert("Bitte zuerst die Steuerdaten speichern.");return;}exportBackup();});
   $("taxLock").addEventListener("click",lockVault);
@@ -594,7 +613,7 @@
   $("openFinance").addEventListener("click",openFinance);
   $("openBilling").addEventListener("click",()=>{if(!busy){
     if(taxUI?.hasUnsaved?.()&&!confirm("Ungespeicherte Steuerdaten verwerfen?"))return;
-    taxUI?.clear();opsUI?.clear();financeUI?.clear();
+    tripUI?.clear();taxUI?.clear();opsUI?.clear();financeUI?.clear();
   }});
   $("registerInvoice").addEventListener("click",registerInvoice);
   $("vaultForm").addEventListener("submit",unlockOrCreate);
